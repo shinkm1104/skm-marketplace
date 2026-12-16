@@ -36,14 +36,20 @@ body.html은 아래 순서로 쓴다. 스타일은 `assets/style.css`에 다 있
 
 ```html
 <section id="net" style="--c:var(--blue)">
- <p class="st">정거장 1</p>
+ <p class="st">정거장 2</p>
  <h2>요점을 말하는 제목</h2>
+ <p class="ask">앞 정거장에서 남은 문제 한 문장. 그래서 이번 정거장이 필요하다.</p>
  <p class="core">이 문장만 읽어도 개념이 잡히는 한두 문장.</p>
- <p>설명 문단.</p>
  <figure><img src="img/x.jpg" alt="..." loading="lazy" width="1200" height="675"><figcaption>그림에서 무엇을 보면 되는지.</figcaption></figure>
+ <p>그림을 읽는 법 위주의 짧은 설명.</p>
  <div class="ours"><b>우리 프로젝트에서는</b>실제 설정값, 실제 결과 숫자, 그 값의 의미.</div>
+ <details class="codebox"><summary>코드로 보면: 무엇을 하는 코드인지</summary>
+  <pre>코드</pre>
+ </details>
 </section>
 ```
+
+첫 정거장에는 `.ask`를 빼거나 "왜 이 노트가 필요한가"로 쓴다. 그림은 정거장마다 1장 이상이고, 코드는 본문에 펼치지 않는다.
 
 정거장 안에서 골라 쓰는 부품:
 
@@ -55,7 +61,9 @@ body.html은 아래 순서로 쓴다. 스타일은 `assets/style.css`에 다 있
 | 계산 예시 | 숫자를 넣어 한 번 직접 계산 | `<div class="calc" style="--c:var(--green)"><div><span>식</span><span>값</span></div>...</div>` 마지막 줄이 굵게 |
 | 주의, 결정 필요 | Claude 분석, 제안, 다음 단계 후보 | `<div class="why" style="--c:var(--amber)"><b>결정 필요: ...</b>내용</div>` |
 | 그림 두 장 | 비교(전/후, A/B) | `<div class="pair"><figure>...</figure><figure>...</figure></div>` |
-| 코드 | 구현 정거장 | `<pre>코드</pre>` (자동으로 Copy 버튼). `<`는 `&lt;`, `>`는 `&gt;`로 |
+| 앞에서 남은 문제 | 정거장 첫 줄, 위아래를 잇는 다리 | `<p class="ask">...</p>` |
+| 코드 토글 | 개념 정거장 끝, 구현 지도 | `<details class="codebox"><summary>코드로 보면: ...</summary><pre>코드</pre></details>` 접힌 채로 시작, pre에 자동 Copy 버튼. `<`는 `&lt;`, `>`는 `&gt;`로 |
+| 게임 캡처 | 개념을 사용자 게임 장면으로 보일 때 | `scripts/annotate.py`로 동그라미, 라벨을 얹은 jpg를 일반 figure로 |
 | 막대 | 사용자 결과 수치 비교 | `.bars` + 스크립트(1단계 노트의 차원의 저주 정거장 참고) |
 | 작은 회색 각주 | 예시 숫자, 나눗셈으로 나온 값 | `<p style="font-size:14px;color:var(--mute)">...</p>` |
 
@@ -65,7 +73,7 @@ body.html은 아래 순서로 쓴다. 스타일은 `assets/style.css`에 다 있
 
 1. 핵심 한 문장: 기존 코드의 어느 뼈대를 따라가면 되는지
 2. 파일 배치(제안): `.terms`로 파일별 역할, 추가할 의존성
-3. 핵심 코드: 사용자 코드의 이름(env API, 상수)에 맞춘 실행 가능한 예시
+3. 고칠 순서: `ol.steps`로 파일과 순서만. 핵심 코드(사용자 코드의 이름에 맞춘 실행 가능한 예시)는 `details.codebox` 안에
 4. 학습 루프에서 바뀌는 부분
 5. 놓치기 쉬운 결정: `ol.steps`로 3~5개. 사용자 프로젝트에서 이미 피한 버그가 다시 생길 곳을 먼저
 6. 설정 한눈에: `.ours`에 사용자 문서의 시작값을 그대로, 문서에 없는 값은 따로 표시

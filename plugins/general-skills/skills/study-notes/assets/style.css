@@ -62,4 +62,10 @@ pre{background:var(--panel);border-radius:12px;padding:14px;font:13.5px/1.55 ui-
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .pair figure{margin:6px 0}
 .next{display:block;background:var(--panel);border-radius:14px;padding:16px;color:var(--ink);text-decoration:none;font-weight:600;margin:10px 0}
-
+.ask{color:var(--c,var(--blue));font-weight:600;margin:0 0 6px}
+.ask::before{content:"↳ "}
+details.codebox{background:var(--panel);border:none;margin:14px 0}
+details.codebox summary{font:600 15px Figtree,Pretendard,sans-serif;color:var(--mute)}
+details.codebox summary::before{content:"</>";font:700 13px ui-monospace,Consolas,monospace;margin-right:8px;color:var(--c,var(--blue))}
+details.codebox .code{margin:0 0 14px}
+details.codebox pre{background:var(--bg)}
