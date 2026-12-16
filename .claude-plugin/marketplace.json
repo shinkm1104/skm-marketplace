@@ -26,7 +26,7 @@
     {
       "name": "general-skills",
       "source": "./plugins/general-skills",
-      "description": "General purpose: interviews that pin down intent, explanation checks, side-project review, blunt goal feedback, web access for agents, adaptive courses"
+      "description": "General purpose: interviews that pin down intent, explanation checks, side-project review, blunt goal feedback, web access for agents, adaptive courses, study-note pages"
     }
   ]
 }

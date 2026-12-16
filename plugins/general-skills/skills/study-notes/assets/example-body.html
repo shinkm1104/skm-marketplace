@@ -1,0 +1,206 @@
+<header>
+ <div class="wrap">
+  <h1>3단계 DQN 노트</h1>
+  <p>2단계에서 표가 막힌 자리(차원의 저주)에서 출발합니다. Q-table을 신경망으로 바꾸고, 관측 30개를 나누지 않고 그대로 넣습니다. 마지막 정거장은 우리 코드에 붙이는 구현 지도입니다.</p>
+  <div class="lead"><span>약 25분</span><span>1단계 노트를 읽었다고 가정</span></div>
+  <figure><img src="img/deep.jpg" alt="위는 State와 Action을 넣으면 Q table이 Q value 하나를 내놓는 Q-learning, 아래는 State만 넣으면 Deep Q Neural network가 action별 Q value를 모두 내놓는 Deep Q-learning" width="1200" height="675"></figure>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#net" style="--c:var(--blue)"><i></i>표에서 신경망으로</a>
+ <a href="#loss" style="--c:var(--blue)"><i></i>손실함수</a>
+ <a href="#replay" style="--c:var(--amber)"><i></i>Experience Replay</a>
+ <a href="#target" style="--c:var(--amber)"><i></i>Target Network</a>
+ <a href="#obs" style="--c:var(--red)"><i></i>관측의 한계</a>
+ <a href="#impl" style="--c:var(--green)"><i></i>구현 지도</a>
+ <a href="#quiz" style="--c:var(--ink)"><i></i>셀프 체크</a>
+</div></nav>
+
+<div class="route">
+
+<section id="net" style="--c:var(--blue)">
+ <p class="st">정거장 1</p>
+ <h2>표 대신 신경망: Function Approximation</h2>
+ <p class="core">칸마다 따로 외우던 Q값을, state를 넣으면 Q값을 계산해 주는 함수 하나로 바꿉니다. 그 함수가 신경망이고, 이게 DQN(Deep Q-Network)입니다.</p>
+ <p>맨 위 그림의 아래쪽이 DQN입니다. 입력은 state 하나, 출력은 action 개수만큼의 Q값입니다. 한 번 계산(forward)으로 9개 action의 Q값이 다 나오니 argmax로 바로 고를 수 있습니다.</p>
+ <h3>왜 이게 차원의 저주를 푸나</h3>
+ <p>표는 칸끼리 아무 관계가 없습니다. "적이 왼쪽 2.9칸"에서 배운 것이 "적이 왼쪽 3.1칸"에 전혀 안 옮겨 갑니다. 신경망은 모든 state가 같은 가중치를 나눠 쓰기 때문에 <b>비슷한 입력이면 비슷한 출력</b>이 나옵니다. 한 번도 안 가 본 상황도 비슷한 경험에서 추정합니다. 이걸 <b>일반화(generalization)</b>라고 합니다.</p>
+ <div class="ours"><b>우리 프로젝트에서는</b>
+  입력 30 → 은닉 128 → 은닉 128 → 출력 9, ReLU.<br>
+  가중치 수 = (30×128+128) + (128×128+128) + (128×9+9) = <b>21,641개</b>. 2단계 표(5,832칸)보다 많지만, 칸 하나가 아니라 모든 상황이 같이 씁니다.<br>
+  관측은 이미 −1~1로 정규화돼 있어서(1단계 설계 문서) 그대로 넣으면 됩니다.</div>
+ <div class="why" style="--c:var(--blue)"><b>대가</b>표 Q-learning은 조건만 맞으면 수렴이 보장되지만, 신경망 + bootstrapping + off-policy 조합은 보장이 없고 쉽게 발산합니다. 다음 세 정거장(손실함수, Replay, Target Network)이 전부 이 불안정을 잡는 장치입니다.</div>
+</section>
+
+<section id="loss" style="--c:var(--blue)">
+ <p class="st">정거장 2</p>
+ <h2>Q-learning 업데이트를 회귀 문제로</h2>
+ <p class="core">표에서는 "Q를 TD Target 쪽으로 α만큼 옮겨라"였습니다. 신경망에서는 "Q 출력이 TD Target에 가까워지도록 가중치를 경사하강법으로 고쳐라"가 됩니다.</p>
+ <div class="formula">목표 y = r + γ × max<sub>a′</sub> Q<sub>target</sub>(s′, a′) &nbsp;&nbsp;(죽었으면 y = r)</div>
+ <div class="formula">손실 = Huber( y − Q(s, a) )</div>
+ <ul>
+  <li>표의 학습률(α) 역할은 옵티마이저의 학습률이 맡습니다. 우리 설정은 <b>Adam, 1e-4</b>.</li>
+  <li>손실은 <b>고른 action의 출력 하나</b>에만 걸립니다. 나머지 8개 출력은 이번 경험과 상관없으니 건드리지 않습니다(PyTorch에서는 <code>gather</code>).</li>
+  <li>목표 y는 "정답"으로 취급합니다. y 쪽으로는 gradient를 흘리지 않습니다(<code>torch.no_grad()</code>). 흘리면 목표가 예측을 따라 움직여 버립니다.</li>
+ </ul>
+ <h3>왜 Huber loss인가</h3>
+ <p>오차가 작으면 제곱(MSE)처럼, 크면 절댓값처럼 행동하는 손실입니다. 사망(−1)처럼 갑자기 큰 오차가 나와도 gradient가 일정 크기 이상 커지지 않아 가중치가 한 번에 튀지 않습니다. PyTorch의 <code>F.smooth_l1_loss</code>가 기본값(β = 1)에서 Huber와 같습니다.</p>
+</section>
+
+<section id="replay" style="--c:var(--amber)">
+ <p class="st">정거장 3</p>
+ <h2>Experience Replay: 경험을 모아 두고 섞어서 배우기</h2>
+ <p class="core">방금 겪은 일만 보고 배우면, 신경망이 최근 상황에 쏠려 예전에 배운 걸 잊습니다. 그래서 경험을 버퍼에 쌓아 두고 무작위로 뽑아 배웁니다.</p>
+ <p>연속한 step은 거의 같은 장면입니다(0.1초 차이). 이런 데이터로 연달아 gradient를 주면 "지금 이 장면"에만 맞춰집니다. 무작위로 뽑으면 여러 판, 여러 시점이 섞여 데이터가 고르게 됩니다. 덤으로 한 경험을 여러 번 써서 효율도 좋아집니다.</p>
+ <figure><img src="img/algo.jpg" alt="DQN 논문의 알고리즘. 위쪽 상자가 Sampling(경험 모으기), 아래쪽 상자가 Training(신경망 학습)" loading="lazy" width="1200" height="675"><figcaption>DQN 알고리즘 전체. 위 상자(Sampling): ε-greedy로 행동하고 전이 (s, a, r, s′)를 버퍼 D에 저장. 아래 상자(Training): D에서 무작위 미니배치를 뽑아 손실을 줄이고, C step마다 target network를 복사.</figcaption></figure>
+ <div class="ours"><b>우리 프로젝트에서는</b>
+  버퍼 100,000 전이 = 판이 3,000 step까지 간다고 치면 약 33판 분량.<br>
+  전이 1,000개가 쌓이기 전에는 학습하지 않음(초반 몇 개로 과적합 방지), 미니배치 64.</div>
+ <p>DQN이 버퍼를 쓸 수 있는 이유는 <b>off-policy</b>이기 때문입니다(1단계 노트 정거장 6). 예전 ε으로 모은 경험이어도 max로 Target을 계산하니 그대로 써도 됩니다. 5단계 PPO는 on-policy라 이게 안 됩니다.</p>
+</section>
+
+<section id="target" style="--c:var(--amber)">
+ <p class="st">정거장 4</p>
+ <h2>Target Network: 움직이지 않는 과녁</h2>
+ <p class="core">목표 y를 계산할 때도 같은 신경망을 쓰면, 가중치를 고칠 때마다 목표도 같이 움직입니다. 그래서 목표 계산용 복사본을 따로 두고 가끔만 맞춥니다.</p>
+ <div class="pair">
+  <figure><img src="img/target1.jpg" alt="카우보이(Q 추정값)가 소(Q 목표값)를 쫓는 그림" loading="lazy" width="500" height="281"><figcaption>Q 추정값(카우보이)이 Q 목표값(소)을 쫓습니다.</figcaption></figure>
+  <figure><img src="img/target4.jpg" alt="카우보이가 소를 쫓느라 지그재그로 크게 돌아가는 경로" loading="lazy" width="500" height="281"><figcaption>소도 같이 움직이면 경로가 크게 출렁입니다. 이게 학습 진동입니다.</figcaption></figure>
+ </div>
+ <p>해결: 신경망을 두 개 둡니다. 학습하는 <b>online network Q(θ)</b>와, 목표 계산에만 쓰는 <b>target network Q(θ⁻)</b>. target 쪽은 C step 동안 고정했다가 online 가중치를 통째로 복사합니다. 그동안은 과녁이 멈춰 있으니 안정적으로 따라갑니다.</p>
+ <div class="ours"><b>우리 프로젝트에서는</b>
+  C = 1,000 step마다 복사. 너무 자주면 고정 효과가 없고, 너무 드물면 오래된 목표를 따라가 학습이 느려집니다.</div>
+ <div class="why" style="--c:var(--amber)"><b>더 나아가면 (7단계 후보)</b>max는 Q값이 조금씩 틀려도 그중 가장 큰 쪽을 고르니 Q값이 실제보다 부풀기 쉽습니다(과대평가). <b>Double DQN</b>은 action은 online으로 고르고 값은 target으로 읽어 이걸 줄입니다. 코드 한 줄 차이라 3단계가 끝난 뒤 비교 실험으로 좋습니다.</div>
+</section>
+
+<section id="obs" style="--c:var(--red)">
+ <p class="st">정거장 5</p>
+ <h2>관측 한 장으로 충분한가</h2>
+ <p class="core">신경망이 아무리 좋아도 입력에 없는 정보는 못 씁니다. 우리 관측에는 적의 "위치"만 있고 "속도"는 없습니다.</p>
+ <figure><img src="img/frame.jpg" alt="퐁 게임 한 장면. 화면 한 장으로는 공이 어느 쪽으로 가는지 알 수 없다" loading="lazy" width="1200" height="675"><figcaption>Atari DQN이 화면 4장을 겹쳐 넣은 이유입니다. 한 장으로는 공이 오는지 가는지 모릅니다.</figcaption></figure>
+ <p>우리 관측 30개(가까운 적 8마리의 상대 위치, 빠른 적 여부, 플레이어 위치, 체력, 구슬, 시간)에는 적이 다가오는 중인지 멀어지는 중인지가 없습니다. 이 게임 적은 대부분 플레이어 쪽으로 오니 큰 문제가 아닐 수도 있지만, 유령 줄처럼 정해진 방향으로 지나가는 적은 구분이 안 됩니다.</p>
+ <div class="why" style="--c:var(--red)"><b>실험 아이디어 (측정 후 결정)</b>직전 step의 관측을 같이 넣으면(입력 60개) 신경망이 차이에서 속도를 읽을 수 있습니다. 먼저 관측 30개로 학습하고, 사망 장면에서 유령 줄이나 빠른 적 비중이 크면 그때 추가해 비교하는 순서를 권합니다. 1단계 설계 문서도 유령 줄을 "알려진 빈틈"으로 적어 두었습니다.</div>
+</section>
+
+<section id="impl" style="--c:var(--green)">
+ <p class="st">정거장 6</p>
+ <h2>구현 지도: 우리 코드에 붙이기</h2>
+ <p class="core"><code>train_q.py</code>와 <code>qlearning.py</code>의 뼈대를 그대로 따라가면 됩니다. 바뀌는 건 "표 업데이트" 자리에 "버퍼 저장 + 미니배치 학습"이 들어가는 것뿐입니다.</p>
+ <h3>파일 배치 (제안)</h3>
+ <div class="terms">
+  <div><b>pyproject.toml</b><span>지금은 numpy만 있음. <code>uv add torch</code>. 2×128 MLP라 CPU로 충분할 가능성이 큼(병목은 Unity 시뮬레이션일 듯, 실측 필요)</span></div>
+  <div><b>survivor_rl/dqn.py</b><span>QNet, Replay, DQN 세 클래스. QPolicy처럼 마법사별 모델을 불러 greedy로 두는 DQNPolicy도 여기</span></div>
+  <div><b>train_dqn.py</b><span>train_q.py 복사 후 학습 부분만 교체. 저장은 <code>q_class{c}.pt</code></span></div>
+ </div>
+ <h3>핵심 코드 (PyTorch)</h3>
+<pre>import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
+from .env import OBS_SIZE, NUM_ACTIONS
+
+class QNet(nn.Module):
+    def __init__(self, hidden=128):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(OBS_SIZE, hidden), nn.ReLU(),
+            nn.Linear(hidden, hidden), nn.ReLU(),
+            nn.Linear(hidden, NUM_ACTIONS))
+
+    def forward(self, x):
+        return self.net(x)
+
+class Replay:
+    def __init__(self, cap=100_000, seed=0):
+        self.o = np.zeros((cap, OBS_SIZE), np.float32)
+        self.o2 = np.zeros_like(self.o)
+        self.a = np.zeros(cap, np.int64)
+        self.r = np.zeros(cap, np.float32)
+        self.d = np.zeros(cap, np.float32)
+        self.cap, self.i, self.n = cap, 0, 0
+        self.rng = np.random.default_rng(seed)
+
+    def add(self, o, a, r, o2, d):          # 활성 슬롯의 전이를 한꺼번에
+        j = (self.i + np.arange(len(a))) % self.cap
+        self.o[j], self.a[j], self.r[j], self.o2[j], self.d[j] = o, a, r, o2, d
+        self.i = (self.i + len(a)) % self.cap
+        self.n = min(self.n + len(a), self.cap)
+
+    def sample(self, b=64):
+        j = self.rng.integers(0, self.n, b)
+        return [torch.as_tensor(x[j]) for x in (self.o, self.a, self.r, self.o2, self.d)]
+
+class DQN:
+    def __init__(self, gamma=0.99, lr=1e-4, seed=0):
+        torch.manual_seed(seed)
+        self.q, self.tq = QNet(), QNet()
+        self.tq.load_state_dict(self.q.state_dict())
+        self.opt = torch.optim.Adam(self.q.parameters(), lr=lr)
+        self.gamma, self.rng = gamma, np.random.default_rng(seed)
+
+    @torch.no_grad()
+    def act(self, obs, eps):
+        a = self.q(torch.as_tensor(obs)).argmax(1).numpy()
+        explore = self.rng.random(len(a)) &lt; eps
+        a[explore] = self.rng.integers(0, NUM_ACTIONS, explore.sum())
+        return a
+
+    def learn(self, batch):
+        o, a, r, o2, d = batch
+        with torch.no_grad():                       # 목표 쪽은 gradient 없음
+            y = r + self.gamma * (1 - d) * self.tq(o2).max(1).values
+        q = self.q(o).gather(1, a[:, None]).squeeze(1)   # 고른 action의 Q만
+        loss = F.smooth_l1_loss(q, y)                    # Huber
+        self.opt.zero_grad()
+        loss.backward()
+        nn.utils.clip_grad_norm_(self.q.parameters(), 10)
+        self.opt.step()
+        return loss.item()
+
+    def sync(self):
+        self.tq.load_state_dict(self.q.state_dict())</pre>
+ <h3>학습 루프에서 바뀌는 부분</h3>
+<pre>eps = max(0.05, 1.0 - 0.95 * steps / 100_000)
+actions = np.where(active, agent.act(obs, eps), 0)
+next_obs, reward, term, trunc, info = env.step(actions)
+m = active
+buf.add(obs[m], actions[m], reward[m], next_obs[m], term[m])   # done = term만!
+steps += int(m.sum())
+if buf.n &gt;= 1_000:
+    for _ in range(updates_per_step):
+        agent.learn(buf.sample(64))
+if steps &gt;= next_sync:
+    agent.sync()
+    next_sync += 1_000
+# 끝난 판 다시 시작, 검증, 저장은 train_q.py 그대로</pre>
+ <h3>놓치기 쉬운 결정 4가지</h3>
+ <ol class="steps">
+  <li><b>done에는 term만 넣기.</b> 300초 절단(trunc)을 done으로 넣으면 2단계에서 피한 버그(300초 직전을 사망처럼 배움)가 다시 생깁니다. <code>env.step</code>이 돌려주는 next_obs는 reset 전 마지막 관측이라 그대로 저장하면 됩니다.</li>
+  <li><b>"step"의 단위 통일.</b> train_q.py는 활성 판 수만큼 더하는 전이 기준입니다. 학습량 100만, ε 감소 10만, target 복사 1,000을 모두 전이 기준으로 맞추세요. env 16개면 한 번 step에 전이 16개가 들어옵니다.</li>
+  <li><b>updates_per_step(전이 몇 개당 학습 1번).</b> 원 논문은 전이 4개당 1번입니다. env 16개에서 step마다 1번이면 16개당 1번이라 학습이 4배 적습니다. step마다 4번이 논문과 같은 비율입니다. 시간과 성능을 보고 정할 값입니다.</li>
+  <li><b>검증 간격.</b> 지금 기본값 50만 step은 총 100만 step이면 점이 두 개뿐입니다. 5만~10만 간격이 학습 곡선을 보기에 맞습니다.</li>
+ </ol>
+ <div class="ours"><b>설정 한눈에 (README 3단계 시작값)</b>
+  2×128 ReLU, Adam 1e-4, Huber, 버퍼 100k, 미니배치 64, 학습 시작 1,000, target 복사 1,000 step, ε 1.0→0.05 (앞 10만 step), 마법사당 100만 step, γ 0.99.<br>
+  gradient 크기 제한 10은 README에 없는 값입니다. 흔히 쓰는 안전장치라 넣었고, 빼도 됩니다.</div>
+</section>
+
+<section id="quiz" style="--c:var(--ink)">
+ <p class="st">종점</p>
+ <h2>셀프 체크</h2>
+ <p>눌러서 답을 확인하세요.</p>
+ <details><summary>1. DQN이 표 Q-learning의 차원의 저주를 푸는 원리는?</summary><p>모든 state가 신경망 가중치를 나눠 써서, 비슷한 입력에 비슷한 Q값이 나온다(일반화). 안 가 본 state도 비슷한 경험으로 추정하므로 칸마다 따로 방문할 필요가 없다.</p></details>
+ <details><summary>2. 신경망 출력이 9개인 이유는?</summary><p>한 번 계산으로 모든 action의 Q값을 얻어 argmax와 max(TD Target)를 바로 구하려고. (s, a)를 입력으로 넣으면 action마다 9번 계산해야 한다.</p></details>
+ <details><summary>3. 손실을 계산할 때 목표 y 쪽에 gradient를 흘리지 않는 이유는?</summary><p>y는 정답 역할이다. gradient가 흐르면 예측을 목표에 맞추는 동시에 목표도 예측 쪽으로 움직여 학습이 의미를 잃는다.</p></details>
+ <details><summary>4. Experience Replay가 해결하는 문제 두 가지는?</summary><p>연속 step끼리 상관이 커서 최근 장면에 쏠리는 문제(무작위 추출로 섞음), 그리고 한 번 쓰고 버리는 데이터 낭비(같은 경험을 여러 번 재사용).</p></details>
+ <details><summary>5. Target Network가 없으면 어떤 일이 생기나?</summary><p>가중치를 고칠 때마다 목표 y도 바뀌어, 움직이는 과녁을 쫓느라 Q값이 진동하거나 발산하기 쉽다.</p></details>
+ <details><summary>6. 버퍼의 done 플래그에 trunc를 넣으면 무슨 버그가 생기나?</summary><p>300초 절단을 게임 끝으로 보고 미래 가치를 0으로 계산한다. 그러면 300초 직전 state를 사망처럼 나쁘게 배운다.</p></details>
+ <details><summary>7. env 16개에서 step마다 학습을 1번 하면 원 논문과 무엇이 다른가?</summary><p>전이 16개당 1번 학습이라 논문(4개당 1번)보다 학습 횟수가 4배 적다. step마다 4번 하면 비율이 같아진다.</p></details>
+ <details><summary>8. Huber loss를 쓰는 이유는?</summary><p>큰 오차(예: 사망 −1)에서 gradient가 일정 크기를 넘지 않게 해 가중치가 한 번에 크게 튀는 것을 막는다.</p></details>
+</section>
+
+</div>
+
+<footer><div class="wrap">
+ <p><b>그림 출처</b></p>
+ <p>모든 그림: Hugging Face <a href="https://huggingface.co/learn/deep-rl-course">Deep Reinforcement Learning Course</a> (Thomas Simonini 외), Apache License 2.0. 알고리즘 그림, 카우보이 그림, 한 장면의 한계 그림은 영어 설명을 한국어로 바꿨습니다. 알고리즘 그림 원본은 Mnih 외(2015) DQN 논문의 의사코드입니다.</p>
+ <p>프로젝트 설정: survivor-rl-qa README의 3단계 시작값과 docs/rl/01-environment.md. 코드는 설명용 예시입니다. 가짜 데이터로 실행되는 것만 확인했고, 실제 게임에 붙여 학습해 보지는 않았습니다.</p>
+</div></footer>

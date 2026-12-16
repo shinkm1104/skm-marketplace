@@ -68,6 +68,7 @@ Skills for my Obsidian LLM wiki (vault `llm-wiki`).
 | ruthless-productivity-trainer | Blunt, accurate feedback on goals, priorities and execution plans |
 | agent-reach | Gives agents access to web platforms and sessions |
 | course-creator | Creates and runs adaptive learning courses with a tutor loop |
+| study-notes | Turns unfamiliar concepts into a phone-friendly study page: real openly licensed figures with Korean labels, links to your own project, implementation notes and a self-check |
 
 ## Adding a skill
 1. Pick the plugin by purpose (wiki / coding / career / general) and put the skill folder in `plugins/<plugin>/skills/<skill-name>/` (it must contain `SKILL.md`).

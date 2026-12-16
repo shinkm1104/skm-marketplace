@@ -68,6 +68,7 @@ Customize → Plugins → Add marketplace → `shinkm1104/skm-marketplace`를 �
 | ruthless-productivity-trainer | 목표·우선순위·실행 계획에 대한 직설적이고 정확한 피드백 |
 | agent-reach | 에이전트가 웹 플랫폼과 세션에 접근하게 함 |
 | course-creator | 튜터 루프를 갖춘 적응형 학습 코스를 생성·진행 |
+| study-notes | 모르는 개념을 휴대폰으로 읽을 학습 노트 페이지로 정리. 공개 라이선스 실제 그림에 한국어 라벨, 내 프로젝트 연결, 구현 지도, 셀프 체크 |
 
 ## 스킬 추가
 1. 용도(위키 / 코딩 / 취업 / 범용)에 맞는 플러그인을 골라 `plugins/<플러그인>/skills/<스킬 이름>/`에 스킬 폴더를 넣습니다(`SKILL.md` 필수).
