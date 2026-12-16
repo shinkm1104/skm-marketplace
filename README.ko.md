@@ -63,6 +63,8 @@ Customize → Plugins → Add marketplace → `shinkm1104/skm-marketplace`를 �
 | 스킬 | 하는 일 |
 |---|---|
 | interview-me | 추측을 붙여 한 번에 질문 하나씩 물어 진짜 의도를 확정하고, 이력서·면접용 경험도 끌어내는 인터뷰어 |
+| grill-me | 계획·설계를 라운드마다 추천 답과 함께 집요하게 캐물어 검증하는 인터뷰 (mattpocock/skills 출처, grilling 필요) |
+| grilling | grill-me가 호출하는 인터뷰 엔진: 설계 트리를 따라 공통 이해에 이를 때까지 질문 (mattpocock/skills 출처) |
 | feynman-junior | 호기심 많은 후배 개발자 페르소나로 내 설명의 빈틈을 확인 |
 | side-project-pm | 사이드 프로젝트 아이디어·PRD·출시를 사업 관점에서 점검 |
 | ruthless-productivity-trainer | 목표·우선순위·실행 계획에 대한 직설적이고 정확한 피드백 |

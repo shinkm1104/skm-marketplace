@@ -63,6 +63,8 @@ Skills for my Obsidian LLM wiki (vault `llm-wiki`).
 | Skill | What it does |
 |---|---|
 | interview-me | Interviews you one question at a time, with a guess attached, until your real intent is confirmed; also digs out resume and interview experience |
+| grill-me | Relentless interview that stress-tests a plan or design round by round, with a recommended answer for each question (from mattpocock/skills; depends on grilling) |
+| grilling | The interview engine that grill-me calls: design-tree questioning until shared understanding (from mattpocock/skills) |
 | feynman-junior | A junior-developer persona that tests your explanation with curious questions |
 | side-project-pm | Business-minded PM review of side-project ideas, PRDs and launches |
 | ruthless-productivity-trainer | Blunt, accurate feedback on goals, priorities and execution plans |
